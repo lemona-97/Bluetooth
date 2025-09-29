@@ -16,11 +16,15 @@ final class BluetoothManager: NSObject {
    /// 발견된 주변기기 목록
    private var discoveredPeripherals: [UUID: CBPeripheral] = [:]
    /// 연결된 주변기기 목록
-   private var connectedPeripherals: [UUID: CBPeripheral] = [:]
+   private var connectedPeripherals: [UUID: CBPeripheral] = [:] {
+      didSet {
+         print("연결된 기기 목록: \(connectedPeripherals)")
+      }
+   }
    /// 스캔 요청 여부
    private var shouldScan: Bool = false
    /// 발견된 기기 목록 업데이트 콜백
-   private var devicesUpdateHandler: (([String]) -> Void)?
+   private var devicesUpdateHandler: (([String], [CBPeripheral]) -> Void)?
    /// RSSI 저장 딕셔너리
    private var rssiDict: [UUID: NSNumber] = [:]
 
@@ -31,8 +35,8 @@ final class BluetoothManager: NSObject {
    }
 
    /// 주변 기기 스캔 시작 및 발견 목록을 콜백으로 전달
-   /// - Parameter update: 발견된 기기 이름 목록을 계속 전달하는 콜백
-   func scanForDevices(update: @escaping ([String]) -> Void) {
+   /// - Parameter update: 발견된 기기 이름 목록과 주변기기 목록을 계속 전달하는 콜백
+   func scanForDevices(update: @escaping ([String], [CBPeripheral]) -> Void) {
       devicesUpdateHandler = update
       discoveredPeripherals.removeAll()
       rssiDict.removeAll()
@@ -58,13 +62,19 @@ final class BluetoothManager: NSObject {
       centralManager.stopScan()
    }
 
+   /// 연결 시도 (페어링이 필요한 경우 시스템이 처리)
+   func connectPeripheral(_ peripheral: CBPeripheral) {
+      centralManager.connect(peripheral, options: nil)
+   }
+
    /// 발견된 목록을 문자열 배열로 변환하여 콜백 호출
    private func notifyDiscoveredNames() {
-      let names = discoveredPeripherals.values.sorted(by: { lhs, rhs in
+      let sortedPeripherals = discoveredPeripherals.values.sorted(by: { lhs, rhs in
          let lhsRSSI = rssiDict[lhs.identifier] ?? NSNumber(value: Int.min)
          let rhsRSSI = rssiDict[rhs.identifier] ?? NSNumber(value: Int.min)
          return lhsRSSI.intValue > rhsRSSI.intValue
-      }).map { peripheral in
+      })
+      let names = sortedPeripherals.map { peripheral in
          let rssiValue = rssiDict[peripheral.identifier]?.intValue ?? 0
          let deviceName: String
          if let name = peripheral.name, !name.isEmpty {
@@ -75,7 +85,7 @@ final class BluetoothManager: NSObject {
          }
          return "\(deviceName) (RSSI: \(rssiValue))"
       }
-      devicesUpdateHandler?(names)
+      devicesUpdateHandler?(names, sortedPeripherals)
    }
 }
 

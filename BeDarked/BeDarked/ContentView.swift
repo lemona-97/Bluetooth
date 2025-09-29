@@ -7,9 +7,11 @@
 
 import SwiftUI
 import Combine
+import CoreBluetooth
 
 class BluetoothViewModel: ObservableObject {
     @Published var devices: [String] = []
+    @Published var peripherals: [CBPeripheral] = []
     @Published var isScanning: Bool = false
     
     private var bluetoothManager = BluetoothManager()
@@ -17,12 +19,18 @@ class BluetoothViewModel: ObservableObject {
     func startScan() {
         isScanning = true
         devices = []
-        bluetoothManager.scanForDevices { [weak self] foundDevices in
+        peripherals = []
+        bluetoothManager.scanForDevices { [weak self] foundDevices, foundPeripherals in
             DispatchQueue.main.async {
                 self?.devices = foundDevices
+                self?.peripherals = foundPeripherals
                 self?.isScanning = false
             }
         }
+    }
+    
+    func connect(to peripheral: CBPeripheral) {
+        bluetoothManager.connectPeripheral(peripheral)
     }
 }
 
@@ -37,8 +45,25 @@ struct ContentView: View {
             if viewModel.isScanning {
                 ProgressView()
             }
-            List(viewModel.devices, id: \.self) { device in
-                Text(device)
+            List(Array(zip(viewModel.devices.indices, viewModel.devices)), id: \.1) { index, device in
+                HStack {
+                    Text(device)
+                    Spacer()
+                    if viewModel.peripherals.indices.contains(index) {
+                        let peripheral = viewModel.peripherals[index]
+                        if peripheral.state == .connected {
+                            Text("연결됨")
+                                .foregroundColor(.green)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if viewModel.peripherals.indices.contains(index) {
+                        let peripheral = viewModel.peripherals[index]
+                        viewModel.connect(to: peripheral)
+                    }
+                }
             }
         }
         .padding()
