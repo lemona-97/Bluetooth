@@ -65,12 +65,15 @@ final class BluetoothManager: NSObject {
          let rhsRSSI = rssiDict[rhs.identifier] ?? NSNumber(value: Int.min)
          return lhsRSSI.intValue > rhsRSSI.intValue
       }).map { peripheral in
+         let rssiValue = rssiDict[peripheral.identifier]?.intValue ?? 0
+         let deviceName: String
          if let name = peripheral.name, !name.isEmpty {
-            return name
+            deviceName = name
          } else {
             // 이름이 없는 경우 식별자 일부를 표시
-            return "Unknown (\(peripheral.identifier.uuidString.prefix(6)))"
+            deviceName = "Unknown (\(peripheral.identifier.uuidString.prefix(6)))"
          }
+         return "\(deviceName) (RSSI: \(rssiValue))"
       }
       devicesUpdateHandler?(names)
    }
@@ -175,4 +178,3 @@ extension BluetoothManager: CBPeripheralDelegate {
       /// 기기별 데이터 처리 로직 구현
    }
 }
-
